@@ -23,12 +23,47 @@ local keywords = [[\v\c<(ttsbegin|ttscommit|ttsabort|select|firstonly|firstonly1
   .. [[crosscompany|validtimestate|exists|notexists|outer|join|where|order|group|by|asc|desc|index|hint|]]
   .. [[delete_from|update_recordset|insert_recordset|setting|changecompany|next|server|client|display|edit|]]
   .. [[pause|window|print|anytype|container|str|real|date|utcdatetime|int64|boolean)>]]
--- Window-local match, refreshed whenever a window shows a different buffer.
-vim.api.nvim_create_autocmd({ 'BufWinEnter', 'WinEnter' }, {
-  group = group,
-  callback = function()
-    if vim.w.xpp_match then pcall(vim.fn.matchdelete, vim.w.xpp_match); vim.w.xpp_match = nil end
-    if vim.fn.expand('%:e'):lower() == 'xpp' then vim.w.xpp_match = vim.fn.matchadd('Keyword', keywords, 5) end
+-- Drawn per visible line with ephemeral extmarks (not matchadd, which would also paint inside
+-- comments and strings). Matches inside a comment/string tree-sitter node are skipped.
+local regex = vim.regex(keywords)
+local ns = vim.api.nvim_create_namespace('xpp_keywords')
+
+local function in_comment_or_string(buf, row, col, line)
+  local ok, node = pcall(vim.treesitter.get_node, { bufnr = buf, pos = { row, col }, ignore_injections = true })
+  if ok and node then
+    while node do
+      local t = node:type()
+      if t:find('comment') or t:find('string') or t == 'character_literal' then return true end
+      node = node:parent()
+    end
+    return false
+  end
+  -- No tree-sitter: at least skip line comments.
+  local slashes = line:find('//', 1, true)
+  return slashes ~= nil and slashes <= col
+end
+
+vim.api.nvim_set_decoration_provider(ns, {
+  on_win = function(_, _, buf, toprow, botrow)
+    if not vim.api.nvim_buf_get_name(buf):lower():match('%.xpp$') then return false end
+    local ok, parser = pcall(vim.treesitter.get_parser, buf, nil, { error = false })
+    if ok and parser then pcall(parser.parse, parser, { toprow, botrow + 1 }) end
+  end,
+  on_line = function(_, _, buf, row)
+    local line = vim.api.nvim_buf_get_lines(buf, row, row + 1, false)[1]
+    if not line then return end
+    local col = 0
+    while col < #line do
+      local s, e = regex:match_line(buf, row, col)
+      if not s then break end
+      s, e = s + col, e + col
+      if not in_comment_or_string(buf, row, s, line) then
+        vim.api.nvim_buf_set_extmark(buf, ns, row, s, {
+          end_col = e, hl_group = 'Keyword', priority = 110, ephemeral = true,
+        })
+      end
+      col = e > s and e or s + 1
+    end
   end,
 })
 
