@@ -32,11 +32,13 @@ src/<TypeFolder>/<ElementName>/
   _meta.xpo         all non-code XPO (properties, form design, datasources, table fields...)
   <method>.xpp      element-level methods (classDeclaration, init, ...)
   DataSources/<ds>/<method>.xpp
+  DataSources/<ds>/Fields/<field>/<method>.xpp
   Controls/<control>/<method>.xpp
 ```
 
-The type folders are Classes, Tables, Forms, Jobs, ExtendedDataTypes, BaseEnums, Queries, MenuItems,
-Macros and so on. Unknown element types use the raw XPO code as the folder name.
+The type folders are Classes, Tables, Maps, Views, Forms, Jobs, ExtendedDataTypes, BaseEnums, Queries,
+MenuItems, Menus, Macros, SSRSReports, SecurityPrivileges, SecurityDuties and SecurityRoles. Unknown
+element types use the raw XPO code as the folder name.
 
 - **The file name is the method name.** To add a method, create `<name>.xpp` in a folder that a
   `METHODS` marker covers. To remove one, delete the file.

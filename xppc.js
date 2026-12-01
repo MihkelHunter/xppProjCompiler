@@ -16,23 +16,37 @@ const PRN_FILE = 'project.prn.xpo';
 const MARK_METHODS = '%%XPP-METHODS';
 const MARK_SOURCE = '%%XPP-SOURCE';
 
-// Element type code (***Element: XXX) -> folder name. Unknown codes use the code itself.
+// Element type code (***Element: XXX) -> folder name. All UT? codes (EDTs) go to ExtendedDataTypes.
+// Unknown codes use the code itself.
 const TYPE_FOLDERS = {
-  UTS: 'ExtendedDataTypes', ENU: 'BaseEnums', DBT: 'Tables', VIE: 'Views', MAP: 'Maps',
+  DBE: 'BaseEnums', DBT: 'Tables', VIE: 'Views', MAP: 'Maps',
   MCR: 'Macros', CLS: 'Classes', QUE: 'Queries', FRM: 'Forms', JOB: 'Jobs', FTM: 'MenuItems', MNU: 'Menus',
+  SRP: 'SSRSReports', SPV: 'SecurityPrivileges', SDT: 'SecurityDuties', SRO: 'SecurityRoles',
 };
-// Build order: data dictionary first, then code, then UI. Others go after, alphabetically.
-const TYPE_ORDER = ['UTS', 'ENU', 'DBT', 'MAP', 'VIE', 'MCR', 'CLS', 'QUE', 'FRM', 'FTM', 'MNU', 'JOB'];
-// Project node ids for elements that weren't in the original project file.
-// FRM is confirmed from a real export; the rest are best-known values; override in xppproj.json "nodeTypes".
+const typeFolder = (code) => TYPE_FOLDERS[code] || (/^UT[A-Z]$/.test(code) ? 'ExtendedDataTypes' : code);
+// Build order for elements not in xppproj.json: enums and EDTs, tables, code, UI, then security
+// (privileges point at menu items, duties at privileges, roles at duties). Others go after.
+const TYPE_ORDER = ['DBE', 'UT', 'DBT', 'MAP', 'VIE', 'MCR', 'CLS', 'QUE', 'SRP', 'FRM', 'FTM', 'MNU', 'SPV', 'SDT', 'SRO', 'JOB'];
+// Project node ids by node key (element code; menu items are FTM1 display, FTM2 output, FTM3 action).
+// All taken from a real AX2012 export. Override or extend in xppproj.json "nodeTypes".
 const DEFAULT_NODE_TYPES = {
-  FRM: { utilType: 11, nodeType: 201 },
+  DBE: { utilType: 40, nodeType: 209 },
+  UTS: { utilType: 41, nodeType: 234 }, UTR: { utilType: 41, nodeType: 233 },
+  UTE: { utilType: 41, nodeType: 228 }, UTZ: { utilType: 41, nodeType: 256 },
+  DBT: { utilType: 44, nodeType: 204 }, MAP: { utilType: 44, nodeType: 236 }, VIE: { utilType: 44, nodeType: 243 },
+  MCR: { utilType: 4, nodeType: 218 },
   CLS: { utilType: 45, nodeType: 329 },
-  DBT: { utilType: 44, nodeType: 204 },
+  FRM: { utilType: 11, nodeType: 201 },
+  SRP: { utilType: 85, nodeType: 1439 },
+  FTM1: { utilType: 1, nodeType: 296 }, FTM2: { utilType: 2, nodeType: 296 }, FTM3: { utilType: 3, nodeType: 296 },
+  MNU: { utilType: 16, nodeType: 205 },
+  SPV: { utilType: 134, nodeType: 1628 }, SDT: { utilType: 135, nodeType: 1630 }, SRO: { utilType: 133, nodeType: 1626 },
   JOB: { utilType: 5, nodeType: 215 },
 };
 // Block keyword -> folder used for methods nested inside a named block.
 const BLOCK_FOLDERS = { DATASOURCE: 'DataSources', CONTROL: 'Controls', FIELD: 'Fields', DATAFIELD: 'Fields' };
+// Named blocks left out of method folder paths (a form datasource's OBJECTPOOL repeats its name).
+const PATH_SKIP = new Set(['OBJECTPOOL']);
 
 // ---------------------------------------------------------------- helpers
 
@@ -43,7 +57,16 @@ const indentOf = (l) => l.match(/^ */)[0].length;
 const firstToken = (l) => { const m = l.match(/^\s*([A-Z][A-Z_0-9]*)\b/); return m ? m[1] : null; };
 const safeName = (n) => n.replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').replace(/[. ]+$/, '_') || '_';
 const toPosix = (p) => p.split(path.sep).join('/');
-const typeRank = (code) => { const i = TYPE_ORDER.indexOf(code); return i < 0 ? TYPE_ORDER.length : i; };
+const typeRank = (code) => {
+  const i = TYPE_ORDER.indexOf(/^UT[A-Z]$/.test(code) ? 'UT' : code);
+  return i < 0 ? TYPE_ORDER.length : i;
+};
+// Key into node types: the element code, except menu items, which split by their 'Type: N' line.
+function nodeKey(code, lines) {
+  if (code !== 'FTM') return code;
+  const t = lines.map((l) => l.match(/^\s*Type:\s*(\d+)\s*$/)).find(Boolean);
+  return t ? 'FTM' + t[1] : 'FTM';
+}
 
 function die(msg) { console.error('error: ' + msg); process.exit(1); }
 function warn(msg) { console.warn('warning: ' + msg); }
@@ -111,7 +134,7 @@ function unpackElement(el, ctx) {
 
   const folderFor = () => {
     const segs = [];
-    const named = stack.slice(1).filter((b) => b.name);
+    const named = stack.slice(1).filter((b) => b.name && !PATH_SKIP.has(b.kw));
     // Controls are nested deeply but names are unique per form: keep only the innermost.
     let lastControl = -1;
     named.forEach((b, idx) => { if (b.kw === 'CONTROL') lastControl = idx; });
@@ -184,8 +207,14 @@ function unpackElement(el, ctx) {
     }
 
     meta.push(line);
-    if (tok && tok.startsWith('END') && stack.length && stack[stack.length - 1].kw === tok.slice(3)) stack.pop();
-    else if (tok && endKeywords.has(tok)) stack.push({ kw: tok, name: null });
+    // An END pops back to its matching block: some blocks never close (a DATASOURCE inside LINKTYPES).
+    const open = tok && tok.startsWith('END') ? stack.map((b) => b.kw).lastIndexOf(tok.slice(3)) : -1;
+    if (open >= 0) stack.length = open;
+    else if (tok && endKeywords.has(tok)) {
+      // Form datasource fields carry their name on the keyword line: 'DATAFIELD ItemId'.
+      const bare = tok === 'DATAFIELD' ? line.match(/^\s*DATAFIELD\s+(\S.*?)\s*$/) : null;
+      stack.push({ kw: tok, name: bare ? bare[1] : null });
+    }
   }
   return { meta, files };
 }
@@ -210,12 +239,12 @@ function cmdUnpack(xpoFile, outDir) {
     if (el.code === 'PRN') { prn = el; continue; }
     const name = elementName(el);
     if (!name) die(`could not find element name in ***Element: ${el.code}`);
-    const rel = `${TYPE_FOLDERS[el.code] || el.code}/${safeName(name)}`;
+    const rel = `${typeFolder(el.code)}/${safeName(name)}`;
     const { meta, files } = unpackElement(el, rel);
     writeText(path.join(srcDir, rel, META_FILE), meta.join(CRLF));
     for (const f of files) writeMethodFile(path.join(srcDir, rel, f.rel), f.code);
     proj.elements.push(rel);
-    byName[name.toLowerCase()] = el.code;
+    (byName[name.toLowerCase()] = byName[name.toLowerCase()] || []).push(nodeKey(el.code, el.lines));
     console.log(`  ${rel}  (${files.length} methods)`);
   }
 
@@ -223,10 +252,12 @@ function cmdUnpack(xpoFile, outDir) {
     const pname = prn.lines.map((l) => l.match(/^\s*PROJECT #(.+?)\s*$/)).find(Boolean);
     proj.name = pname ? pname[1] : null;
     writeText(path.join(outDir, PRN_FILE), prn.lines.join(CRLF));
-    // learn node types from the project definition
+    // Learn node types the defaults don't cover. Names can repeat across types (a role and a
+    // privilege both called X), so only learn when exactly one unknown type has that name.
     for (const node of parseNodes(prn.lines)) {
-      const code = byName[(node.name || '').toLowerCase()];
-      if (code && node.utilType != null && !proj.nodeTypes[code]) proj.nodeTypes[code] = { utilType: node.utilType, nodeType: node.nodeType };
+      if (node.utilType == null || keyForNode(node, {})) continue;
+      const unknown = (byName[(node.name || '').toLowerCase()] || []).filter((k) => !DEFAULT_NODE_TYPES[k] && !proj.nodeTypes[k]);
+      if (unknown.length === 1) proj.nodeTypes[unknown[0]] = { utilType: node.utilType, nodeType: node.nodeType };
     }
   }
   proj.name = proj.name || path.basename(outDir);
@@ -239,7 +270,7 @@ function parseNodes(prnLines) {
   const nodes = [];
   for (let i = 0; i < prnLines.length; i++) {
     if (prnLines[i].trim() !== 'BEGINNODE') continue;
-    const n = { start: i, depth: 0 };
+    const n = { start: i, indent: indentOf(prnLines[i]) };
     let j = i + 1;
     for (; j < prnLines.length && prnLines[j].trim() !== 'ENDNODE'; j++) {
       const m = prnLines[j].trim().match(/^(UTILTYPE|NODETYPE|NAME)\s+#?(.*)$/);
@@ -253,6 +284,13 @@ function parseNodes(prnLines) {
   }
   return nodes;
 }
+
+// Node key (DBT, FTM1, ...) whose ids match a project node, or null.
+function keyForNode(node, projTypes) {
+  const all = { ...DEFAULT_NODE_TYPES, ...projTypes };
+  return Object.keys(all).find((k) => all[k].utilType === node.utilType && all[k].nodeType === node.nodeType) || null;
+}
+const keyFolder = (key) => typeFolder(key.replace(/^FTM\d$/, 'FTM'));
 
 function loadProject(dir) {
   const f = path.join(dir, PROJECT_FILE);
@@ -338,14 +376,9 @@ function buildElement(elDir, rel) {
 }
 
 function buildProjectElement(proj, dir, included) {
-  // included: [{ rel, code, name }]
+  // included: [{ rel, code, key, name }]
   const prnPath = path.join(dir, PRN_FILE);
-  const nodeTypeFor = (code) => proj.nodeTypes[code] || DEFAULT_NODE_TYPES[code];
-  const newNode = (el) => {
-    const nt = nodeTypeFor(el.code);
-    if (!nt) { warn(`no project node type known for element type ${el.code} (${el.name}); add "nodeTypes": {"${el.code}": {"utilType": N, "nodeType": N}} to ${PROJECT_FILE}. It is still imported, just not listed in the project.`); return []; }
-    return ['    BEGINNODE', '      FILETYPE 0', `      UTILTYPE ${nt.utilType}`, '      UTILOBJECTID 0', `      NODETYPE ${nt.nodeType}`, `      NAME #${el.name}`, '    ENDNODE'];
-  };
+  const nodeTypeFor = (key) => proj.nodeTypes[key] || DEFAULT_NODE_TYPES[key];
 
   let lines;
   if (fs.existsSync(prnPath)) {
@@ -357,23 +390,51 @@ function buildProjectElement(proj, dir, included) {
       '    PROJECTCLASS ProjectNode', '  ENDPROJECT', '  ', '', ''];
   }
 
+  // Match nodes to elements by type folder + name (names repeat across types). A node whose ids
+  // aren't known matches by name alone.
+  const id = (folder, name) => `${folder.toLowerCase()}:${name.toLowerCase()}`;
+  const includedIds = new Set(included.map((e) => id(typeFolder(e.code), e.name)));
   const includedNames = new Set(included.map((e) => e.name.toLowerCase()));
   // Elements listed in xppproj.json are "ours": deleting their folder removes their project node.
-  const knownBefore = new Set(proj.elements.map((r) => path.basename(r).toLowerCase()));
-  // Drop nodes for elements that were in the project but whose folder was deleted.
+  // (typeFolder also maps old raw-code folders such as DBE/ to their current name.)
+  const knownBefore = new Set(proj.elements.map((r) => id(typeFolder(path.dirname(r).split('/').pop()), path.basename(r))));
+  const nodeId = (n) => { const k = keyForNode(n, proj.nodeTypes); return k ? id(keyFolder(k), n.name || '') : null; };
+
   const nodes = parseNodes(lines);
   const remove = new Set();
   const present = new Set();
   for (const n of nodes) {
+    const nid = nodeId(n);
     const nm = (n.name || '').toLowerCase();
-    present.add(nm);
-    if (knownBefore.has(nm) && !includedNames.has(nm)) for (let k = n.start; k <= n.end; k++) remove.add(k);
+    present.add(nid || nm);
+    const gone = nid ? knownBefore.has(nid) && !includedIds.has(nid)
+      : [...knownBefore].some((k) => k.endsWith(':' + nm)) && !includedNames.has(nm);
+    if (gone) for (let k = n.start; k <= n.end; k++) remove.add(k);
   }
   lines = lines.filter((_, k) => !remove.has(k));
-  const additions = included.filter((e) => !present.has(e.name.toLowerCase())).flatMap(newNode);
-  const endIdx = lines.findIndex((l) => l.trim() === 'ENDPROJECT');
-  if (endIdx < 0) die(`${PRN_FILE}: no ENDPROJECT line`);
-  lines.splice(endIdx, 0, ...additions);
+
+  for (const el of included) {
+    const eid = id(typeFolder(el.code), el.name);
+    if (present.has(eid) || present.has(el.name.toLowerCase())) continue;
+    const nt = nodeTypeFor(el.key);
+    if (!nt) {
+      warn(`no project node type known for ${el.key} (${el.name}); add "nodeTypes": {"${el.key}": {"utilType": N, "nodeType": N}} to ${PROJECT_FILE}. It is still imported, just not listed in the project.`);
+      continue;
+    }
+    // Put it after the last node of the same type, so it lands in that type's project group.
+    const sibling = parseNodes(lines).filter((n) => n.utilType === nt.utilType && n.nodeType === nt.nodeType).pop();
+    let at, ind;
+    if (sibling) { at = sibling.end + 1; ind = sibling.indent; }
+    else {
+      at = lines.findIndex((l) => l.trim() === 'ENDPROJECT');
+      if (at < 0) die(`${PRN_FILE}: no ENDPROJECT line`);
+      ind = 4;
+    }
+    const p = ' '.repeat(ind), q = ' '.repeat(ind + 2);
+    lines.splice(at, 0, p + 'BEGINNODE', q + 'FILETYPE 0', q + `UTILTYPE ${nt.utilType}`, q + 'UTILOBJECTID 0',
+      q + `NODETYPE ${nt.nodeType}`, q + `NAME #${el.name}`, p + 'ENDNODE');
+    present.add(eid);
+  }
   return lines;
 }
 
@@ -394,7 +455,7 @@ function cmdBuild(dir, outFile) {
     const m = lines[0].match(/^\*\*\*Element: (\w+)/);
     if (!m) die(`${rel}/${META_FILE}: first line must be '***Element: <TYPE>'`);
     const name = elementName({ lines }) || path.basename(rel);
-    included.push({ rel, code: m[1], name });
+    included.push({ rel, code: m[1], key: nodeKey(m[1], lines), name });
     return { rel, code: m[1], lines };
   };
   for (const rel of ordered) parts.push(build(rel));

@@ -52,12 +52,17 @@ MyProject/
       classDeclaration.xpp     form-level methods
       init.xpp
       DataSources/MyForm/active.xpp
+      DataSources/MyForm/Fields/ItemId/modified.xpp
       Controls/ButtonRefresh/clicked.xpp
     Classes/MyHelper/
       _meta.xpo
       classDeclaration.xpp
       run.xpp
 ```
+
+Type folders: Tables, Maps, Views, ExtendedDataTypes, BaseEnums, Classes, Forms, Queries, Jobs, Macros,
+MenuItems, Menus, SSRSReports, SecurityPrivileges, SecurityDuties, SecurityRoles. Element types not in that
+list use their raw XPO code (`***Element: XXX`) as the folder name.
 
 - **Method name = file name.** Drop a new `foo.xpp` into a folder that already has methods
   (or into the element folder) and it becomes method `foo`. Existing methods keep their order; new ones are appended alphabetically.
@@ -73,9 +78,12 @@ MyProject/
 - Adding methods to a datasource/control that had none needs a `METHODS` block in `_meta.xpo`
   (easiest: add one empty method in AX, export, re-unpack — or copy the marker pattern).
 - New tables, forms, EDTs etc. are easiest to create in AX and export once; after that, edit them here.
-- Project node ids for brand-new elements: Forms (11/201) come from a real export;
-  Classes (45/329), Tables (44/204), Jobs (5/215) are best-known values. If AX puts a new element in the
-  wrong project node, fix `nodeTypes` in `xppproj.json`. Unknown types are still imported, just not listed in the project.
+- New elements get a project node next to the existing ones of their type (so in the right project group).
+  The node ids for tables, maps, views, EDTs (string, real, enum, UTC date-time), base enums, classes, forms,
+  jobs, macros, menus, menu items, SSRS reports and security privileges/duties/roles come from a real export.
+  For other types (e.g. integer or date EDTs, queries) add `"nodeTypes": {"<CODE>": {"utilType": N, "nodeType": N}}`
+  to `xppproj.json`; `unpack` fills it in when the export has one. Without it the element is still imported,
+  just not listed in the project.
 
 ## Editors
 
