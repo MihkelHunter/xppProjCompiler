@@ -109,3 +109,7 @@ Copy-Item -Recurse claude\skills\xpp-ax2012 "$env:USERPROFILE\.claude\skills\"
 Or, to share it through a code repo, copy it to `<repo>\.claude\skills\xpp-ax2012\` there. Then everyone
 using Claude Code in that repo gets it. Claude loads the skill automatically when X++ work comes up (new sessions only).
 Edit `SKILL.md` to add your team's own conventions (naming prefixes, change-marker format).
+
+## License
+
+MIT, see [LICENSE](LICENSE).
