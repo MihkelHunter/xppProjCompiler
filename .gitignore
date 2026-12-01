@@ -1,0 +1,3 @@
+build/
+# keep AX exports (company code) out of this public repo
+*.xpo

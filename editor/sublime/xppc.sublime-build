@@ -1,0 +1,6 @@
+{
+    "cmd": ["xppc.cmd", "build", "$folder"],
+    "selector": "source.cs",
+    "file_regex": "^(?:warning|error): ([^:]+):",
+    "working_dir": "$folder"
+}

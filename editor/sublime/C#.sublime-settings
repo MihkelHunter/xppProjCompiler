@@ -1,0 +1,8 @@
+// Copy to: %APPDATA%\Sublime Text\Packages\User\C#.sublime-settings
+// (or merge the "extensions" line into your existing file).
+// Opens *.xpp files with the built-in C# syntax, and *.xpo skeletons as plain text.
+{
+    "extensions": ["xpp"],
+    "translate_tabs_to_spaces": true,
+    "tab_size": 4,
+}
