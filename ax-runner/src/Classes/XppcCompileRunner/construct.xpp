@@ -1,0 +1,7 @@
+public static XppcCompileRunner construct(str _jobDir)
+{
+    XppcCompileRunner runner = new XppcCompileRunner();
+
+    runner.parmJobDir(_jobDir);
+    return runner;
+}

@@ -1,0 +1,4 @@
+public static void main(Args _args)
+{
+    XppcCompileRunner::runFromEnv();
+}

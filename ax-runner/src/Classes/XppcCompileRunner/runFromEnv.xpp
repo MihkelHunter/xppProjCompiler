@@ -1,0 +1,20 @@
+public client static void runFromEnv()
+{
+    InteropPermission   interopPerm = new InteropPermission(InteropKind::ClrInterop);
+    str                 dir;
+
+    interopPerm.assert();
+    dir = System.Environment::GetEnvironmentVariable('XPPC_AX_JOBDIR');
+    CodeAccessPermission::revertAssert();
+
+    if (!dir)
+    {
+        dir = WinAPI::getTempPath() + @'XppcCompile\';
+    }
+    if (subStr(dir, strLen(dir), 1) != @'\')
+    {
+        dir += @'\';
+    }
+
+    XppcCompileRunner::construct(dir).run();
+}

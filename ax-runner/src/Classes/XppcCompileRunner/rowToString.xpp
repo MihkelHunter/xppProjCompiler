@@ -1,0 +1,20 @@
+// Writes every field generically, so no TmpCompilerOutput field names are assumed
+private static str rowToString(Common _buffer)
+{
+    DictTable   dictTable = new DictTable(_buffer.TableId);
+    DictField   dictField;
+    FieldId     fieldId;
+    int         i;
+    str         line;
+
+    for (i = 1; i <= dictTable.fieldCnt(); i++)
+    {
+        fieldId   = dictTable.fieldCnt2Id(i);
+        dictField = new DictField(_buffer.TableId, fieldId);
+        if (dictField && dictField.baseType() != Types::Container)
+        {
+            line += '\t' + dictField.name() + '=' + XppcCompileRunner::clean(strFmt('%1', _buffer.(fieldId)));
+        }
+    }
+    return line;
+}

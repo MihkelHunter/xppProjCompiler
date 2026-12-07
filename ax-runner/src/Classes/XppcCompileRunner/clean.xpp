@@ -1,0 +1,4 @@
+private static str clean(str _text)
+{
+    return strReplace(strReplace(strReplace(_text, '\r', ' '), '\n', ' '), '\t', ' ');
+}

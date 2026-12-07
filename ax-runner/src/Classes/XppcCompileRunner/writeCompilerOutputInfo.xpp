@@ -1,0 +1,13 @@
+private void writeCompilerOutputInfo()
+{
+    xCompilerOutput     compilerOutput = infolog.compilerOutput();
+
+    if (!compilerOutput)
+    {
+        this.writeLine('COMPILEROUTPUT\tnone');
+    }
+    else
+    {
+        this.writeLine('COMPILEROUTPUT\t' + classId2Name(classIdGet(compilerOutput)));
+    }
+}

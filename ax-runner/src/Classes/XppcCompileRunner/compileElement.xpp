@@ -1,0 +1,27 @@
+private void compileElement(str _path)
+{
+    TreeNode            treeNode = TreeNode::findNode(_path);
+    xCompilerOutput     originalOutput;
+    SysCompilerOutput   sysCompilerOutput;
+
+    if (!treeNode)
+    {
+        this.writeLine('ELEMENT\t' + _path + '\tNOTFOUND');
+        return;
+    }
+
+    this.writeLine('ELEMENT\t' + _path + '\tCOMPILE');
+
+    // Collect this element's messages in a fresh SysCompilerOutput; after an
+    // XPO import AX uses SysCompilerOutputTextBased, which keeps no rows
+    originalOutput    = infolog.compilerOutput();
+    sysCompilerOutput = new SysCompilerOutput();
+    infolog.compilerOutput(sysCompilerOutput);
+
+    treeNode.AOTcompile();
+
+    infolog.compilerOutput(originalOutput);
+
+    this.dumpCompilerOutput(_path, sysCompilerOutput);
+    treeNode.treeNodeRelease();
+}

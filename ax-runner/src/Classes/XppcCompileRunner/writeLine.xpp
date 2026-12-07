@@ -1,0 +1,4 @@
+private void writeLine(str _line)
+{
+    outIo.write(_line);
+}

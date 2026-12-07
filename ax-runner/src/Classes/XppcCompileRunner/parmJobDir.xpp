@@ -1,0 +1,5 @@
+public str parmJobDir(str _jobDir = jobDir)
+{
+    jobDir = _jobDir;
+    return jobDir;
+}

@@ -102,11 +102,51 @@ Also copy `editor/sublime/xppc.sublime-build` there, then Tools > Build System >
 tree-sitter parser. Without that parser nvim falls back to the old regex highlighting, which colours very little.
 If you use `plugin\` instead, run `:TSInstall c_sharp` once.
 
+## Compile in AX from the command line
+
+`ax-compile.ps1` imports a project into an AX 2012 AOS and compiles it with no AX window to click through.
+It prints the compiler output as `\path(line,col): error|warning: message`. A run takes about 20–30 s.
+It drives your normal AX client (`Ax32.exe` with an autorun script), so it needs the AX 2012 client
+installed and a client config (`.axc`) for the AOS. **Use a dev environment**: every run imports into the AOT.
+
+Setup, once:
+
+```powershell
+# 1. Point it at your DEV client config (user environment variable)
+[Environment]::SetEnvironmentVariable('XPPC_AX_CONFIG', '\\server\share\AX6_DEV.axc', 'User')
+# 2. Install the helper class XppcCompileRunner in that AOS (new terminal, so the variable is set)
+ax-compile -ProjectDir C:\Tools\xppc\ax-runner -Note "install compile helper"
+```
+
+Optional settings: `XPPC_AX_RUNNER` (helper class name, if you imported it under another name),
+`XPPC_AX_LOGDIR` (log folder, default `%USERPROFILE%\.xppc\ax-import-log`), and `XPPC_AX32` (`Ax32.exe` path).
+Parameters `-Config`, `-Runner`, `-LogDir` and `-Ax32` override them for one run.
+
+```powershell
+ax-compile -Note "why"                        # in a project folder: xppc build, import, compile
+ax-compile -Xpo foo.xpo -Elements '\Classes\Foo'
+ax-compile -NoImport -Elements '\Classes\Foo','\Data Dictionary\Tables\Bar'   # compile only
+```
+
+Exit code 0 means clean, 1 means compile errors, and 2 means the helper didn't run. `-Raw` shows the full AX logs.
+
+**Import log.** Every run adds a row to `<log>\imports.csv` with the time, who ran it, the AOS, the imported
+elements, the result and the `-Note`. It also keeps a folder `<log>\runs\<time>_<project>\` with the exact
+`.xpo` that was imported, plus AX's logs. To undo a change, import an earlier run's `.xpo`.
+
+Limits:
+- Importing never deletes from the AOT.
+- Only the project's own elements are compiled, so errors in code outside the project that calls them don't show.
+- Menu items and security objects are imported but not compiled.
+- A dialog that AX can't suppress makes the run time out (default 900 s, set with `-TimeoutSec`).
+
 ## Claude Code
 
 `claude/skills/xpp-ax2012/SKILL.md` teaches Claude Code how to work with this tool: unpack instead of
 editing raw `.xpo` files, edit `.xpp` files, run `xppc build`, and write AX2012-compatible X++
-(no D365-only syntax, declarations at the top of methods, and so on).
+(no D365-only syntax, declarations at the top of methods, and so on). If `XPPC_AX_CONFIG` is set up
+([Compile in AX](#compile-in-ax-from-the-command-line)), Claude also compiles its changes in that AOS
+and fixes the compiler errors itself. Every import it makes shows up in the import log.
 
 Install it for yourself, so it works in every folder:
 

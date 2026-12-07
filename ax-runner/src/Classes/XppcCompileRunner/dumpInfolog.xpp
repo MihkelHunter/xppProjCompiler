@@ -1,0 +1,11 @@
+private void dumpInfolog()
+{
+    int     i;
+    int     lines = infologLine();
+
+    for (i = 1; i <= lines; i++)
+    {
+        this.writeLine('INFOLOG\t' + XppcCompileRunner::clean(infolog.text(i)));
+    }
+    infolog.clear(0);
+}

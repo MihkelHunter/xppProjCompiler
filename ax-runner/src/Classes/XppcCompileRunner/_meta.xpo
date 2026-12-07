@@ -1,0 +1,18 @@
+***Element: CLS
+
+; Microsoft Dynamics AX Class: XppcCompileRunner unloaded
+; --------------------------------------------------------------------------------
+  CLSVERSION 1
+  
+  CLASS #XppcCompileRunner
+    PROPERTIES
+      Name                #XppcCompileRunner
+      Extends             #
+      RunOn               #Client
+    ENDPROPERTIES
+    
+    METHODS
+      %%XPP-METHODS  | classDeclaration
+    ENDMETHODS
+  ENDCLASS
+

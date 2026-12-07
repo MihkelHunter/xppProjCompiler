@@ -1,3 +1,5 @@
 build/
 # keep AX exports (company code) out of this public repo
 *.xpo
+# ...except the generic compile helper's own source
+!ax-runner/src/**/*.xpo

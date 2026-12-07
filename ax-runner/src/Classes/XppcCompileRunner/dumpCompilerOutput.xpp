@@ -1,0 +1,21 @@
+// MSG <severity>(<int>) <treeNodePath> <line> <column> <message> <errorCode>
+private void dumpCompilerOutput(str _path, SysCompilerOutput _sysCompilerOutput)
+{
+    TmpCompilerOutput   tmpCompilerOutput;
+    int                 rows;
+
+    tmpCompilerOutput = _sysCompilerOutput.getTmpCompilerOutput();
+    while select tmpCompilerOutput
+    {
+        rows++;
+        this.writeLine(strFmt('MSG\t%1(%2)\t%3\t%4\t%5\t%6\t%7',
+            tmpCompilerOutput.SysCompilerSeverity,
+            enum2int(tmpCompilerOutput.SysCompilerSeverity),
+            tmpCompilerOutput.TreeNodePath,
+            tmpCompilerOutput.Line,
+            tmpCompilerOutput.Column,
+            XppcCompileRunner::clean(tmpCompilerOutput.SysCompileErrorMessage),
+            tmpCompilerOutput.CompileErrorCode));
+    }
+    this.writeLine('ROWS\t' + _path + '\t' + int2str(rows));
+}

@@ -1,0 +1,14 @@
+// Headless compile helper for xppc's ax-compile.ps1 (run through an Ax32.exe autorun).
+// Reads AOT paths from <jobDir>\elements.txt, compiles each node and writes
+// the compiler output to <jobDir>\result.txt, then creates <jobDir>\done.txt.
+// jobDir comes from the XPPC_AX_JOBDIR environment variable, or %TEMP%\XppcCompile\.
+//
+// result.txt lines (tab separated):
+//   START <jobDir> | COMPILEROUTPUT <class> | ELEMENT <path> COMPILE|NOTFOUND
+//   MSG <severity>(<int>) <treeNodePath> <line> <column> <message> <errorCode>
+//   ROWS <path> <n> | INFOLOG <text> | FATAL <text> | END
+class XppcCompileRunner
+{
+    str     jobDir;
+    TextIo  outIo;
+}

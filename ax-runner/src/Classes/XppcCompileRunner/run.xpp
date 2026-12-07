@@ -1,0 +1,72 @@
+public void run()
+{
+    str             elementsFile = jobDir + 'elements.txt';
+    str             resultFile   = jobDir + 'result.txt';
+    str             doneFile     = jobDir + 'done.txt';
+    Set             permSet      = new Set(Types::Class);
+    List            paths        = new List(Types::String);
+    ListEnumerator  le;
+    TextIo          inIo;
+    TextIo          doneIo;
+    container       con;
+    str             path;
+
+    permSet.add(new FileIOPermission(elementsFile, 'r'));
+    permSet.add(new FileIOPermission(resultFile, 'w'));
+    permSet.add(new FileIOPermission(doneFile, 'w'));
+    CodeAccessPermission::assertMultiple(permSet);
+
+    outIo = new TextIo(resultFile, 'W', 65001);
+
+    try
+    {
+        infolog.clear(0);
+        this.writeLine('START\t' + jobDir);
+        this.writeCompilerOutputInfo();
+
+        inIo = new TextIo(elementsFile, 'R', 65001);
+        if (!inIo || inIo.status() != IO_Status::Ok)
+        {
+            throw error(strFmt('Cannot read %1', elementsFile));
+        }
+        inIo.inFieldDelimiter('\t');
+
+        con = inIo.read();
+        while (inIo.status() == IO_Status::Ok)
+        {
+            path = '';
+            if (conLen(con) >= 1)
+            {
+                path = strLRTrim(conPeek(con, 1));
+            }
+            if (path)
+            {
+                paths.addEnd(path);
+            }
+            con = inIo.read();
+        }
+        inIo = null;
+
+        le = paths.getEnumerator();
+        while (le.moveNext())
+        {
+            this.compileElement(le.current());
+        }
+
+        this.dumpInfolog();
+        this.writeLine('END');
+    }
+    catch
+    {
+        this.dumpInfolog();
+        this.writeLine('FATAL\tX++ exception in XppcCompileRunner.run');
+    }
+
+    outIo = null;
+
+    doneIo = new TextIo(doneFile, 'W', 65001);
+    doneIo.write('done');
+    doneIo = null;
+
+    CodeAccessPermission::revertAssert();
+}

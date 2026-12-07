@@ -1,6 +1,6 @@
 ---
 name: xpp-ax2012
-description: Work on Dynamics AX 2012 X++ code with the xppc tool. Use whenever the task involves X++ / AX2012 code, .xpo export files, .xpp method files, or a folder containing xppproj.json. It covers unpacking an .xpo into one file per method, editing, and building back to an importable .xpo.
+description: Work on Dynamics AX 2012 X++ code with the xppc tool. Use whenever the task involves X++ / AX2012 code, .xpo export files, .xpp method files, or a folder containing xppproj.json. It covers unpacking an .xpo into one file per method, editing, building back to an importable .xpo, and importing and compiling it in AX with ax-compile to get compiler errors.
 ---
 
 # AX2012 X++ with xppc
@@ -20,8 +20,36 @@ xppc roundtrip <file.xpo>            # check unpack+build gives a byte-identical
 ```
 
 Run `xppc build` after every change set and read its warnings. A build only proves the `.xpo`
-assembles. **X++ is compiled by AX after the user imports the file**, so say that the code is
-uncompiled and ask the user to report compiler errors.
+assembles. Then compile it in AX (next section).
+
+## Compiling in AX
+
+`ax-compile.ps1` sits next to `xppc.cmd`, so it's on PATH; run it from PowerShell as `ax-compile`.
+It imports the project into the AOS whose client config is in `XPPC_AX_CONFIG` and compiles it with no
+AX window, using an `Ax32.exe` autorun plus a helper class. It prints
+`\path(line,col): error|warning: message`. The exit code is 0 when clean, 1 on compile errors, and 2 if the
+helper didn't run. One run takes about 20-30 seconds.
+
+```
+ax-compile -ProjectDir <projectDir> -Note "<why this import>"
+ax-compile -NoImport -Elements '\Classes\X','\Data Dictionary\Tables\Y'   # compile what's in the AOT
+```
+
+To check whether it's set up, read the user environment variable:
+`[Environment]::GetEnvironmentVariable('XPPC_AX_CONFIG','User')`.
+- **Not set:** X++ is compiled by AX after the user imports the file. Say that the code is uncompiled and
+  ask the user to report compiler errors.
+- **Set:** after each change set, run `ax-compile`, fix the errors, and repeat until it's clean. Report
+  the warnings that remain. Then say the code **compiles in that environment**. It hasn't been run or
+  tested, and compiling doesn't check best practice.
+- **Always pass `-Note`** with the reason. Every run is logged in `<XPPC_AX_LOGDIR>\imports.csv` (default
+  `%USERPROFILE%\.xppc\ax-import-log`), and the exact `.xpo` imported is archived under `runs\`. The user reviews this log.
+- **Only the configured environment**, which should be dev. Never pass `-Config` to point it at test or live.
+- Import only projects the user asked you to work on. An import overwrites those elements in the AOT and
+  never deletes anything (see below).
+- Only project elements are compiled, so errors this change causes in callers outside the project don't
+  show. Menu items and security objects are imported but not compiled. `-Raw` shows the full AX logs.
+- If it times out or the helper didn't run, show the user the run folder instead of retrying in a loop.
 
 ## Project layout
 
