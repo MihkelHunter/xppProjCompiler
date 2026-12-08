@@ -9,7 +9,8 @@
 
   Settings (parameters override environment variables):
     -Config  / XPPC_AX_CONFIG   .axc client config of the AOS to use. Point it at a DEV environment.
-    -Runner  / XPPC_AX_RUNNER   helper class name in the AOT (default XppcCompileRunner)
+    -Runner  / XPPC_AX_RUNNER   helper class name in the AOT (default XppcCompileRunner). If you imported
+                                the helper under your own name/prefix, set this to that name.
     -LogDir  / XPPC_AX_LOGDIR   import log folder (default %USERPROFILE%\.xppc\ax-import-log)
     -Ax32    / XPPC_AX32        Ax32.exe path (default: standard AX 2012 client location)
 
@@ -21,6 +22,7 @@
   ax-compile -Xpo foo.xpo -Elements '\Classes\Foo'                    # import a given .xpo, compile given AOT paths
   ax-compile -NoImport -Elements '\Classes\Foo'                       # compile what is in the AOT already
   ax-compile -ProjectDir <xppc folder>\ax-runner                      # first time: install the helper class
+                                                                      # (skip if already installed under another name)
 #>
 param(
     [string]   $ProjectDir,

@@ -31,7 +31,7 @@ xppc unpack SharedProject_MyProject.xpo MyProject
 cd MyProject
 
 # 2. Edit .xpp files in nvim/Sublime. Add/remove methods by adding/removing files.
-xppc new class MyHelper       # scaffold a new class
+xppc new class MyHelper         # scaffold a new class
 xppc new job   MyTestJob        # scaffold a new job
 
 # 3. Build and import build\<Project>.xpo in AX
